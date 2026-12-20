@@ -1,3 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(universal_loader)
+if(UNIV_NANOC6)
+  project(univ_nanoc6_dev)
+else()
+  project(universal_loader)
+endif()
