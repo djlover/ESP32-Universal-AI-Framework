@@ -1,0 +1,11 @@
+name: Framework unit tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cc -std=c11 -Wall -Wextra -Werror tests/test_ota_policy.c -o /tmp/test_ota_policy && /tmp/test_ota_policy
+      - run: python3 scripts/test_partitions.py
