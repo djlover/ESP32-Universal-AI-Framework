@@ -66,23 +66,7 @@ jobs:
             mkdir -p /tmp/signed-bootstrap
             gh release download nanoc6-dev -R "$GITHUB_REPOSITORY" -p bootstrap.zip -p SHA256SUMS -p version.txt -D /tmp/signed-bootstrap
             cd /tmp/signed-bootstrap
-            grep '  bootstrap.zip
-        with:
-          path: site
-  deploy:
-    needs: assemble
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy preview
-        id: deployment
-        uses: actions/deploy-pages@v4
- SHA256SUMS | sha256sum -c -
+            grep '  bootstrap.zip$' SHA256SUMS | sha256sum -c -
             cd "$GITHUB_WORKSPACE"
             python - <<'PY'
           import json, pathlib, zipfile
