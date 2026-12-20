@@ -10,6 +10,8 @@
 #include "esp_mac.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
+#include "esp_random.h"
+#include <stdatomic.h>
 #include "nvs_flash.h"
 #include "wifi_provisioning/manager.h"
 #include "wifi_provisioning/scheme_softap.h"
@@ -17,7 +19,7 @@
 static const char *TAG = "loader";
 static EventGroupHandle_t events;
 #define CONNECTED BIT0
-static bool provisioning_active = false;
+static atomic_bool provisioning_active = false;
 
 static void handler(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
