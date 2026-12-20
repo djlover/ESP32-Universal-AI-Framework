@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoC6 Universal Loader – collaudo</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.0.1/dist/web/install-button.js?module"></script>
+<style>body{font:16px system-ui;background:#101827;color:#e5e7eb;max-width:760px;margin:40px auto;padding:24px}main{background:#1e293b;padding:24px;border-radius:12px}a{color:#93c5fd}strong{color:#fbbf24}button{padding:10px;font:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<main><h1>NanoC6 Universal Loader</h1><p>Profilo di collaudo M5Stack NanoC6, flash 4 MB, canale dev.</p>
+<p><strong>Solo scheda di prova.</strong> L'installazione iniziale sovrascrive il firmware esistente. Conservare un backup. Non attiva eFuse irreversibili.</p>
+<p id="status">Verifica disponibilita del pacchetto firmato...</p>
+<label><input id="confirm" type="checkbox" disabled> Confermo che posso cancellare la flash della scheda di prova.</label>
+<div id="install"></div>
+<h2>Configurazione locale</h2><ol><li>Installare via Chrome o Edge desktop, mettendo la NanoC6 in download mode se necessario.</li><li>Riavviare normalmente e aprire i log seriali. Cercare LOCAL SETUP (SSID e password temporanea).</li><li>Connettere il computer al Wi-Fi UNIV_ indicato e aprire <code>http://192.168.4.1</code>.</li><li>Inserire SSID e password della rete 2,4 GHz. Le credenziali rimangono sulla scheda.</li><li>Controllare i log: BOOT version=1, HEALTH OK, poi OTA accepted e BOOT con una versione superiore.</li></ol>
+<p><a href="../">Torna all'installatore generico</a> · <a href="https://github.com/djlover/ESP32-Universal-AI-Framework/actions">Stato CI</a></p></main>
+<script>
+const status=document.querySelector('#status'),check=document.querySelector('#confirm'),out=document.querySelector('#install');
+fetch('./firmware/manifest.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('not available');return r.json()}).then(m=>{
+ if(m.builds?.[0]?.chipFamily!=='ESP32-C6')throw Error('invalid manifest');
+ status.textContent='Pacchetto iniziale disponibile. Verificare che il dispositivo sia NanoC6.';
+ check.disabled=!navigator.serial;if(!navigator.serial)status.textContent+=' Web Serial non disponibile.';
+}).catch(()=>status.textContent='Pacchetto firmato non ancora pubblicato. Non installare il firmware generico come loader definitivo.');
+check.addEventListener('change',()=>{out.replaceChildren();if(check.checked){const b=document.createElement('esp-web-install-button');b.setAttribute('manifest','./firmware/manifest.json');out.append(b);}});
+</script></html>
