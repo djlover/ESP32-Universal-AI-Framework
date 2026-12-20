@@ -140,8 +140,9 @@ esp_err_t universal_wifi_start(bool pending_verify) {
         httpd_uri_t set={.uri="/setup",.method=HTTP_POST,.handler=post};
         ESP_ERROR_CHECK(httpd_register_uri_handler(server,&get));
         ESP_ERROR_CHECK(httpd_register_uri_handler(server,&set));
-        ESP_LOGI("wifi","LOCAL SETUP: SSID=%s password=%s http://192.168.4.1",ap.ap.ssid,apkey);
-        xEventGroupWaitBits(flags,SUBMITTED,pdFALSE,pdTRUE,portMAX_DELAY);
+        do {
+            ESP_LOGI("wifi","LOCAL SETUP: SSID=%s password=%s http://192.168.4.1",ap.ap.ssid,apkey);
+        } while (!(xEventGroupWaitBits(flags,SUBMITTED,pdFALSE,pdTRUE,pdMS_TO_TICKS(5000)) & SUBMITTED));
         vTaskDelay(pdMS_TO_TICKS(500));httpd_stop(server);
         if(connect_sta(&submitted)==ESP_OK){
             ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_FLASH));
