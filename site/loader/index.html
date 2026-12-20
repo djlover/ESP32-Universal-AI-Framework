@@ -8,27 +8,23 @@
 <p id="status">Verifica disponibilita del pacchetto firmato...</p>
 <label><input id="confirm" type="checkbox" disabled> Confermo che posso cancellare la flash della scheda di prova.</label>
 <div id="install"></div>
-<h2>Configurazione locale</h2><ol><li>Installare via Chrome o Edge desktop, mettendo la NanoC6 in download mode se necessario.</li><li>Riavviare normalmente e aprire i log seriali. Cercare LOCAL SETUP (SSID e password temporanea).</li><li>Connettere il computer al Wi-Fi UNIV_ indicato e aprire <code>http://192.168.4.1</code>.</li><li>Inserire SSID e password della rete 2,4 GHz. Le credenziali rimangono sulla scheda.</li><li>Controllare i log: BOOT version=1, HEALTH OK, poi OTA accepted e BOOT con una versione superiore.</li></ol>
-<h2>Monitor USB e collaudo</h2><p>Chiudi la finestra dell'installatore prima di aprire il monitor. Se la porta scompare dopo il riavvio, riconnettila. La console e le credenziali sono elaborate solo in questo browser.</p>
+<h2>Configurazione Wi-Fi senza password</h2><ol><li>Installare il loader via USB e riavviare normalmente la NanoC6.</li><li>Entro cinque minuti, collegarsi alla rete aperta UNIV_XXXXXX, senza password.</li><li>Aprire la notifica di accesso alla rete. Se non appare, aprire <a href="http://192.168.4.1/">http://192.168.4.1/</a>.</li><li>Inserire SSID e password della rete domestica a 2,4 GHz e premere Connetti.</li><li>La rete di configurazione si chiude; il dispositivo cerca aggiornamenti OTA. Il monitor USB è facoltativo per la configurazione.</li></ol><p><strong>Attenzione:</strong> la rete di setup è aperta e il modulo HTTP non cifra le credenziali. Configurare solo in un ambiente fidato. Se la finestra di cinque minuti scade, riavviare la scheda. Se le credenziali sono errate, riconnettersi alla rete UNIV_.</p><h2>Monitor USB e collaudo</h2><p>Chiudi la finestra dell'installatore prima di aprire il monitor. Se la porta scompare dopo il riavvio, riconnettila. La console e le credenziali sono elaborate solo in questo browser.</p>
 <button id="serial">Apri monitor USB</button> <button id="stop" disabled>Chiudi</button> <button id="copy">Copia esito test</button>
-<p id="test">Test OTA non ancora verificato.</p><div id="setupinfo" hidden><h3>Credenziali temporanee del dispositivo</h3><p id="setupssid"></p><p id="setuppass"></p><button id="copypass">Copia password Wi-Fi temporanea</button></div><pre id="log" style="max-height:300px;overflow:auto;background:#0f172a;padding:12px"></pre>
+<p id="test">Test OTA non ancora verificato.</p><pre id="log" style="max-height:300px;overflow:auto;background:#0f172a;padding:12px"></pre>
 <p><a href="../">Torna all'installatore generico</a> · <a href="https://github.com/djlover/ESP32-Universal-AI-Framework/actions">Stato CI</a></p></main>
 <script>
 const status=document.querySelector('#status'),check=document.querySelector('#confirm'),out=document.querySelector('#install');
 fetch('./firmware/manifest.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('not available');return r.json()}).then(m=>{
- if(m.builds?.[0]?.chipFamily!=='ESP32-C6')throw Error('invalid manifest');
- status.textContent='Pacchetto iniziale disponibile. Verificare che il dispositivo sia NanoC6.';
+ if(m.builds?.[0]?.chipFamily!=='ESP32-C6'||m.setupMode!=='open-captive-v1')throw Error('invalid manifest');
+ status.textContent='Pacchetto captive portal disponibile. Verificare che il dispositivo sia NanoC6.';
  check.disabled=!navigator.serial;if(!navigator.serial)status.textContent+=' Web Serial non disponibile.';
-}).catch(()=>status.textContent='Pacchetto firmato non ancora pubblicato. Non installare il firmware generico come loader definitivo.');
+}).catch(()=>status.textContent='Nuovo pacchetto captive portal non ancora disponibile. Non installare il vecchio firmware.');
 check.addEventListener('change',()=>{out.replaceChildren();if(check.checked){const b=document.createElement('esp-web-install-button');b.setAttribute('manifest','./firmware/manifest.json');out.append(b);}});
 
 let port,reader,running=false,opening=false,partial='',first=null,accepted=false,final=null;
 const serial=document.querySelector('#serial'),stop=document.querySelector('#stop'),log=document.querySelector('#log'),result=document.querySelector('#test');
 function summary(){return final?'PASS OTA: v'+first.version+' '+first.slot+' → v'+final.version+' '+final.slot:(first?'Avvio iniziale: v'+first.version+' '+first.slot+'; '+(accepted?'OTA accettato, attendere HEALTH OK dopo riavvio.':'OTA non ancora verificato.'):'Test OTA non ancora verificato.');}
 function inspect(line){
- const setup=line.match(/LOCAL SETUP: SSID=(UNIV_[0-9A-Fa-f]+) password=([0-9a-f]{32})/);
- if(setup){document.querySelector('#setupinfo').hidden=false;document.querySelector('#setupssid').textContent='Rete: '+setup[1];document.querySelector('#setuppass').textContent=setup[2];}
-
  const m=line.match(/HEALTH OK version=(\d+) slot=(ota_[01])/);
  if(line.includes('OTA accepted; rebooting'))accepted=true;
  if(m){const s={version:Number(m[1]),slot:m[2]};if(!first)first=s;else if(accepted&&s.version>first.version&&s.slot!==first.slot)final=s;}
@@ -48,7 +44,6 @@ serial.addEventListener('click',async()=>{
 });
 stop.addEventListener('click',async()=>{running=false;try{await reader?.cancel()}catch{}});
 document.querySelector('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(summary());result.textContent=summary()+' | Esito copiato.';}catch{result.textContent=summary();}});
-document.querySelector('#copypass').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.querySelector('#setuppass').textContent);}catch{}});
 if(navigator.serial){navigator.serial.addEventListener('disconnect',()=>{result.textContent=summary()+' | Porta disconnessa: attendi che ricompaia, poi premi Apri monitor USB e seleziona la porta in modalità normale.';});}
 if(!navigator.serial)serial.disabled=true;
 </script></html>
