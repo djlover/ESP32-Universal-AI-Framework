@@ -11,7 +11,7 @@
 <h2>Configurazione locale</h2><ol><li>Installare via Chrome o Edge desktop, mettendo la NanoC6 in download mode se necessario.</li><li>Riavviare normalmente e aprire i log seriali. Cercare LOCAL SETUP (SSID e password temporanea).</li><li>Connettere il computer al Wi-Fi UNIV_ indicato e aprire <code>http://192.168.4.1</code>.</li><li>Inserire SSID e password della rete 2,4 GHz. Le credenziali rimangono sulla scheda.</li><li>Controllare i log: BOOT version=1, HEALTH OK, poi OTA accepted e BOOT con una versione superiore.</li></ol>
 <h2>Monitor USB e collaudo</h2><p>Chiudi la finestra dell'installatore prima di aprire il monitor. Se la porta scompare dopo il riavvio, riconnettila. La console e le credenziali sono elaborate solo in questo browser.</p>
 <button id="serial">Apri monitor USB</button> <button id="stop" disabled>Chiudi</button> <button id="copy">Copia esito test</button>
-<p id="test">Test OTA non ancora verificato.</p><pre id="log" style="max-height:300px;overflow:auto;background:#0f172a;padding:12px"></pre>
+<p id="test">Test OTA non ancora verificato.</p><div id="setupinfo" hidden><h3>Credenziali temporanee del dispositivo</h3><p id="setupssid"></p><p id="setuppass"></p><button id="copypass">Copia password Wi-Fi temporanea</button></div><pre id="log" style="max-height:300px;overflow:auto;background:#0f172a;padding:12px"></pre>
 <p><a href="../">Torna all'installatore generico</a> · <a href="https://github.com/djlover/ESP32-Universal-AI-Framework/actions">Stato CI</a></p></main>
 <script>
 const status=document.querySelector('#status'),check=document.querySelector('#confirm'),out=document.querySelector('#install');
@@ -26,6 +26,9 @@ let port,reader,running=false,opening=false,partial='',first=null,accepted=false
 const serial=document.querySelector('#serial'),stop=document.querySelector('#stop'),log=document.querySelector('#log'),result=document.querySelector('#test');
 function summary(){return final?'PASS OTA: v'+first.version+' '+first.slot+' → v'+final.version+' '+final.slot:(first?'Avvio iniziale: v'+first.version+' '+first.slot+'; '+(accepted?'OTA accettato, attendere HEALTH OK dopo riavvio.':'OTA non ancora verificato.'):'Test OTA non ancora verificato.');}
 function inspect(line){
+ const setup=line.match(/LOCAL SETUP: SSID=(UNIV_[0-9A-Fa-f]+) password=([0-9a-f]{32})/);
+ if(setup){document.querySelector('#setupinfo').hidden=false;document.querySelector('#setupssid').textContent='Rete: '+setup[1];document.querySelector('#setuppass').textContent=setup[2];}
+
  const m=line.match(/HEALTH OK version=(\d+) slot=(ota_[01])/);
  if(line.includes('OTA accepted; rebooting'))accepted=true;
  if(m){const s={version:Number(m[1]),slot:m[2]};if(!first)first=s;else if(accepted&&s.version>first.version&&s.slot!==first.slot)final=s;}
@@ -45,5 +48,7 @@ serial.addEventListener('click',async()=>{
 });
 stop.addEventListener('click',async()=>{running=false;try{await reader?.cancel()}catch{}});
 document.querySelector('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(summary());result.textContent=summary()+' | Esito copiato.';}catch{result.textContent=summary();}});
+document.querySelector('#copypass').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.querySelector('#setuppass').textContent);}catch{}});
+if(navigator.serial){navigator.serial.addEventListener('disconnect',()=>{result.textContent=summary()+' | Porta disconnessa: attendi che ricompaia, poi premi Apri monitor USB e seleziona la porta in modalità normale.';});}
 if(!navigator.serial)serial.disabled=true;
 </script></html>
