@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP32 Universal AI — Installer</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.0.1/dist/web/install-button.js?module"></script>
+<style>body{font:16px system-ui;background:#101827;color:#e5e7eb;max-width:740px;margin:60px auto;padding:24px}main{background:#1e293b;padding:28px;border-radius:16px}select,button{font:inherit;padding:12px}a{color:#93c5fd}strong{color:#fbbf24}label{display:block;margin:20px 0 8px}</style>
+<main><h1>ESP32 Universal AI Framework</h1><p>Installatore USB — anteprima di sviluppo</p>
+<p><strong>Attenzione:</strong> questo firmware è solo un test di compilazione e avvio. Non contiene ancora Wi-Fi, OTA o recovery. La scrittura può sovrascrivere il firmware esistente. Usare soltanto una scheda di prova vuota o con backup.</p>
+<label for="chip">Famiglia chip (verificare il modello reale)</label><select id="chip"><option value="esp32">ESP32</option><option value="esp32s2">ESP32-S2</option><option value="esp32s3">ESP32-S3</option><option value="esp32c3">ESP32-C3</option><option value="esp32c6">ESP32-C6</option></select>
+<p>Profilo di prova: flash almeno 4 MB, configurazione flash standard. Schede con configurazioni speciali non validate.</p>
+<label><input type="checkbox" id="confirm"> Confermo che la scheda è destinata alle prove e posso sovrascriverla.</label>
+<div id="install"></div><p id="status" role="status"></p><p>Usare Chrome o Edge desktop via HTTPS. H2 e P4 non sono offerti in questa anteprima USB.</p>
+<p><a href="https://github.com/djlover/ESP32-Universal-AI-Framework/actions">Stato compilazioni</a></p></main>
+<script>
+const chip=document.querySelector('#chip'),confirmBox=document.querySelector('#confirm'),out=document.querySelector('#install'),status=document.querySelector('#status');
+function refresh(){out.replaceChildren();if(!navigator.serial){status.textContent='Web Serial non disponibile in questo browser.';return;}status.textContent='';if(!confirmBox.checked)return;const b=document.createElement('esp-web-install-button');b.setAttribute('manifest','./firmware/'+chip.value+'/manifest.json');out.append(b);}
+chip.addEventListener('change',refresh);confirmBox.addEventListener('change',refresh);refresh();
+</script></html>
