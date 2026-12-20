@@ -164,7 +164,11 @@ esp_err_t universal_wifi_start(bool pending_verify) {
     if(saved.sta.ssid[0]&&connect_sta(&saved)==ESP_OK)return ESP_OK;
     if(pending_verify)return ESP_ERR_TIMEOUT;
     // Never open an unauthenticated AP automatically on a previously configured device.
-    if(saved.sta.ssid[0]) {sta_active=true;return ESP_ERR_TIMEOUT;}
+    if(saved.sta.ssid[0]) {
+        ESP_LOGW("wifi","Saved network unavailable; retrying without opening setup AP");
+        while(!universal_wifi_connected()) vTaskDelay(pdMS_TO_TICKS(1000));
+        return ESP_OK;
+    }
     for(;;){
         random_hex(token);
         uint8_t mac[6];ESP_ERROR_CHECK(esp_read_mac(mac,ESP_MAC_WIFI_STA));
@@ -183,6 +187,8 @@ esp_err_t universal_wifi_start(bool pending_verify) {
         dns.ip.u_addr.ip4.addr=inet_addr("192.168.4.1");
         esp_netif_dhcps_stop(ap_netif);
         ESP_ERROR_CHECK(esp_netif_set_dns_info(ap_netif,ESP_NETIF_DNS_MAIN,&dns));
+        uint8_t offer_dns=1;
+        ESP_ERROR_CHECK(esp_netif_dhcps_option(ap_netif,ESP_NETIF_OP_SET,ESP_NETIF_DOMAIN_NAME_SERVER,&offer_dns,sizeof(offer_dns)));
         ESP_ERROR_CHECK(esp_netif_dhcps_start(ap_netif));
         xEventGroupClearBits(flags,BIT2);
         dns_running=true;
