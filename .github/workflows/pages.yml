@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths: ['site/**', 'scripts/package_web.py', 'main/**', 'CMakeLists.txt', '.github/workflows/pages.yml']
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Signed NanoC6 OTA test']
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
 concurrency:
@@ -11,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   package:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -52,6 +57,52 @@ jobs:
               for part in manifest['builds'][0]['parts']:
                   assert (p.parent / part['path']).stat().st_size > 0
           PY
+      - name: Include published signed NanoC6 bootstrap if available
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view nanoc6-dev -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            mkdir -p /tmp/signed-bootstrap
+            gh release download nanoc6-dev -R "$GITHUB_REPOSITORY" -p bootstrap.zip -p SHA256SUMS -p version.txt -D /tmp/signed-bootstrap
+            cd /tmp/signed-bootstrap
+            grep '  bootstrap.zip
+        with:
+          path: site
+  deploy:
+    needs: assemble
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
+ SHA256SUMS | sha256sum -c -
+            cd "$GITHUB_WORKSPACE"
+            python - <<'PY'
+          import json, pathlib, zipfile
+          destination = pathlib.Path('site/loader/firmware')
+          destination.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile('/tmp/signed-bootstrap/bootstrap.zip') as archive:
+              for entry in archive.infolist():
+                  name = pathlib.PurePosixPath(entry.filename)
+                  assert len(name.parts) == 1 and (name.suffix == '.bin' or name.name == 'manifest.json')
+                  assert entry.file_size <= 4*1024*1024
+                  (destination / name.name).write_bytes(archive.read(entry))
+          manifest = json.loads((destination / 'manifest.json').read_text())
+          assert manifest['builds'][0]['chipFamily'] == 'ESP32-C6'
+          for part in manifest['builds'][0]['parts']:
+              assert (destination / part['path']).stat().st_size > 0
+          PY
+            cp /tmp/signed-bootstrap/version.txt site/loader/firmware/latest.txt
+          else
+            echo "No persistent-key signed release yet; loader installation remains disabled."
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
