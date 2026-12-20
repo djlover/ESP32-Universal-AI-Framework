@@ -1,0 +1,70 @@
+name: Publish USB installer preview
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'scripts/package_web.py', 'main/**', 'CMakeLists.txt', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [esp32, esp32s2, esp32s3, esp32c3, esp32c6]
+    container:
+      image: espressif/idf:v5.4.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and package
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          idf.py set-target "${{ matrix.target }}"
+          idf.py build
+          python scripts/package_web.py "${{ matrix.target }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-${{ matrix.target }}
+          path: web-package/
+          if-no-files-found: error
+  assemble:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: web-*
+          path: site/firmware
+          merge-multiple: true
+      - name: Validate manifests
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          for target in ['esp32','esp32s2','esp32s3','esp32c3','esp32c6']:
+              p = pathlib.Path('site/firmware') / target / 'manifest.json'
+              manifest = json.loads(p.read_text())
+              for part in manifest['builds'][0]['parts']:
+                  assert (p.parent / part['path']).stat().st_size > 0
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: assemble
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
