@@ -30,7 +30,8 @@ jobs:
           cd loader
           trap 'rm -f signing_key.pem wrong-key.pem' EXIT
           if [ -n "$SIGNING_KEY" ]; then
-            printf '%s\n' "$SIGNING_KEY" > signing_key.pem
+            printf '%s\n' "$SIGNING_KEY" | openssl pkey -traditional -out signing_key.pem
+            openssl rsa -in signing_key.pem -check -noout
             echo publish=true >> "$GITHUB_OUTPUT"
           else
             openssl genrsa -out signing_key.pem 3072
