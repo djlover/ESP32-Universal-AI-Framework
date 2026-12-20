@@ -17,6 +17,6 @@ for offset, filename in args["flash_files"].items():
     parts.append({"path": name, "offset": int(offset, 0)})
 assert any(p["offset"] == 0x10000 and p["path"] == "univ_nanoc6_dev.bin" for p in parts)
 assert any(p["offset"] == 0xe000 for p in parts)
-manifest = {"name":"NanoC6 Universal Loader (dev)","version":"1","new_install_prompt_erase":True,
+manifest = {"name":"NanoC6 Universal Loader (dev)","version":"1","setupMode":"open-captive-v1","new_install_prompt_erase":True,
             "builds":[{"chipFamily":"ESP32-C6","parts":sorted(parts,key=lambda p:p["offset"])}]}
 (output / "manifest.json").write_text(json.dumps(manifest,indent=2))
