@@ -1,0 +1,97 @@
+name: Signed NanoC6 OTA test
+on:
+  push:
+    branches: [main]
+    paths: ['loader/**', 'scripts/package_loader.py', '.github/workflows/signed-nanoc6.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: signed-nanoc6
+  cancel-in-progress: false
+jobs:
+  signed:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:v5.4.2
+    outputs:
+      publish: ${{ steps.build.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build two signed images and verify signatures
+        id: build
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.UNIV_C6_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          . /opt/esp/idf/export.sh
+          umask 077
+          cd loader
+          trap 'rm -f signing_key.pem wrong-key.pem' EXIT
+          if [ -n "$SIGNING_KEY" ]; then
+            printf '%s\n' "$SIGNING_KEY" > signing_key.pem
+            echo publish=true >> "$GITHUB_OUTPUT"
+          else
+            openssl genrsa -out signing_key.pem 3072
+            echo publish=false >> "$GITHUB_OUTPUT"
+          fi
+          unset SIGNING_KEY
+          defaults='sdkconfig.defaults;sdkconfig.defaults.esp32c6;sdkconfig.signed.defaults'
+          version=$((GITHUB_RUN_NUMBER + 1))
+          for spec in "bootstrap:1" "candidate:$version"; do
+            name=${spec%:*}
+            seq=${spec#*:}
+            idf.py -B "build-$name" -D "SDKCONFIG=sdkconfig.$name" -D "SDKCONFIG_DEFAULTS=$defaults" -D IDF_TARGET=esp32c6 -D UNIV_NANOC6=ON -D "PROJECT_VER=$seq" build
+            grep -q '^CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y' "sdkconfig.$name"
+            ! grep -q '^CONFIG_SECURE_BOOT=y' "sdkconfig.$name"
+            grep -q '^CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "sdkconfig.$name"
+            grep -q '^CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y' "sdkconfig.$name"
+            espsecure.py verify_signature --version 2 --keyfile signing_key.pem "build-$name/univ_nanoc6_dev.bin"
+            python -c "import json; d=json.load(open('build-$name/project_description.json')); assert str(d['project_version']) == '$seq', d['project_version']"
+          done
+          openssl genrsa -out wrong-key.pem 3072
+          if espsecure.py verify_signature --version 2 --keyfile wrong-key.pem build-candidate/univ_nanoc6_dev.bin; then
+            echo 'ERROR wrong key accepted'; exit 1
+          fi
+          cp build-candidate/univ_nanoc6_dev.bin /tmp/tampered.bin
+          python -c "p='/tmp/tampered.bin'; b=bytearray(open(p,'rb').read()); b[100]^=1; open(p,'wb').write(b)"
+          if espsecure.py verify_signature --version 2 --keyfile signing_key.pem /tmp/tampered.bin; then
+            echo 'ERROR modified firmware accepted'; exit 1
+          fi
+          mkdir -p ../signed-output/bootstrap
+          python ../scripts/package_loader.py build-bootstrap ../signed-output/bootstrap
+          cp build-candidate/univ_nanoc6_dev.bin ../signed-output/firmware.bin
+          openssl pkey -in signing_key.pem -pubout -out ../signed-output/public-key.pem
+          printf '%s\n' "$version" > ../signed-output/version.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-nanoc6-test
+          path: signed-output/
+          if-no-files-found: error
+  publish:
+    needs: signed
+    if: needs.signed.outputs.publish == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-nanoc6-test
+          path: signed-output
+      - name: Publish development release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd signed-output
+          (cd bootstrap && zip -q ../bootstrap.zip *)
+          sha256sum firmware.bin bootstrap.zip > SHA256SUMS
+          if gh release view nanoc6-dev -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release download nanoc6-dev -R "$GITHUB_REPOSITORY" -p public-key.pem -D /tmp/previous-key
+            cmp public-key.pem /tmp/previous-key/public-key.pem
+            gh release upload nanoc6-dev -R "$GITHUB_REPOSITORY" firmware.bin bootstrap.zip SHA256SUMS version.txt --clobber
+          else
+            gh release create nanoc6-dev -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "NanoC6 development channel" --notes "Signed 4 MB NanoC6 OTA hardware test only." firmware.bin bootstrap.zip public-key.pem SHA256SUMS version.txt
+          fi
