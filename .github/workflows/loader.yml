@@ -1,0 +1,36 @@
+name: Loader development build
+on:
+  push:
+    branches: [main]
+    paths: ['loader/**', '.github/workflows/loader.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [esp32, esp32s2, esp32s3, esp32c3, esp32c6]
+    container:
+      image: espressif/idf:v5.4.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build loader
+        working-directory: loader
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          idf.py set-target "${{ matrix.target }}"
+          idf.py build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loader-dev-${{ matrix.target }}
+          path: |
+            loader/build/universal_loader.bin
+            loader/build/bootloader/bootloader.bin
+            loader/build/partition_table/partition-table.bin
+            loader/build/flasher_args.json
+            loader/build/ota_data_initial.bin
+          if-no-files-found: error
