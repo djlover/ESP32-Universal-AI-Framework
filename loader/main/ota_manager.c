@@ -33,7 +33,7 @@ esp_err_t universal_ota_install(const char *url)
     err=nvs_get_u32(nvs,"attempted",&attempted);
     if(err!=ESP_OK&&err!=ESP_ERR_NVS_NOT_FOUND){nvs_close(nvs);return err;}
     if(attempted>current)current=attempted;
-    esp_http_client_config_t http={.url=url,.crt_bundle_attach=esp_crt_bundle_attach,.timeout_ms=15000,.max_redirection_count=4};
+    esp_http_client_config_t http={.url=url,.crt_bundle_attach=esp_crt_bundle_attach,.timeout_ms=30000,.buffer_size=8192,.buffer_size_tx=4096,.max_redirection_count=4};
     esp_https_ota_config_t config={.http_config=&http};
     esp_https_ota_handle_t handle=NULL;
     err=esp_https_ota_begin(&config,&handle);
