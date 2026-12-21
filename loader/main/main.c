@@ -36,7 +36,7 @@ void app_main(void)
         ESP_ERROR_CHECK(esp_netif_sntp_init(&config));
         while(esp_netif_sntp_sync_wait(pdMS_TO_TICKS(15000))!=ESP_OK)vTaskDelay(pdMS_TO_TICKS(5000));
         for(;;){
-            if(universal_wifi_connected() && universal_ota_install("https://github.com/djlover/ESP32-Universal-AI-Framework/releases/download/nanoc6-dev/firmware.bin")==ESP_OK){
+            if(universal_wifi_connected() && universal_ota_install("https://djlover.github.io/ESP32-Universal-AI-Framework/loader/firmware/ota.bin")==ESP_OK){
                 ESP_LOGI("loader","OTA accepted; rebooting");
                 esp_restart();
             }
