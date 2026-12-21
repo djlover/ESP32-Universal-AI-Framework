@@ -64,9 +64,9 @@ jobs:
           set -euo pipefail
           if gh release view nanoc6-dev -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             mkdir -p /tmp/signed-bootstrap
-            gh release download nanoc6-dev -R "$GITHUB_REPOSITORY" -p bootstrap.zip -p SHA256SUMS -p version.txt -D /tmp/signed-bootstrap
+            gh release download nanoc6-dev -R "$GITHUB_REPOSITORY" -p bootstrap.zip -p firmware.bin -p SHA256SUMS -p version.txt -D /tmp/signed-bootstrap
             cd /tmp/signed-bootstrap
-            grep '  bootstrap.zip$' SHA256SUMS | sha256sum -c -
+            sha256sum -c SHA256SUMS
             cd "$GITHUB_WORKSPACE"
             python - <<'PY'
           import json, pathlib, zipfile
@@ -84,6 +84,7 @@ jobs:
               assert (destination / part['path']).stat().st_size > 0
           PY
             cp /tmp/signed-bootstrap/version.txt site/loader/firmware/latest.txt
+            cp /tmp/signed-bootstrap/firmware.bin site/loader/firmware/ota.bin
           else
             echo "No persistent-key signed release yet; loader installation remains disabled."
           fi
